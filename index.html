@@ -1,0 +1,2072 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WORD IN MONOPOLY - 3D Classic Edition</title>
+    <!-- Tailwind CSS untuk UI yang rapi dan responsif -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js untuk grafis 3D -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Cinzel & Plus Jakarta Sans untuk nuansa klasik & elegan -->
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #1a241e;
+            user-select: none;
+            touch-action: none;
+        }
+        .font-classic {
+            font-family: 'Cinzel', serif;
+        }
+        /* Styling panel kaca klasik dengan aksen emas */
+        .classic-panel {
+            background: rgba(244, 239, 224, 0.94);
+            border: 2px solid #8c6d3f;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 0 15px rgba(140, 109, 63, 0.15);
+            color: #1f241f;
+        }
+        .classic-btn {
+            background: linear-gradient(180deg, #b8904a 0%, #8c6d3f 100%);
+            border: 1px solid #5e4725;
+            color: #fffdf5;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.4);
+            transition: all 0.2s ease;
+        }
+        .classic-btn:hover:not(:disabled) {
+            background: linear-gradient(180deg, #cca35a 0%, #a17e49 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.35);
+        }
+        .classic-btn:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+        .classic-btn:disabled {
+            background: #9ca3af;
+            border-color: #6b7280;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+        /* Custom scrollbar untuk log aktivitas */
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(140, 109, 63, 0.1);
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #8c6d3f;
+            border-radius: 3px;
+        }
+        /* Animasi Dadu */
+        @keyframes pulse-gold {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(184, 144, 74, 0.6); }
+            50% { box-shadow: 0 0 0 10px rgba(184, 144, 74, 0); }
+        }
+        .active-turn-ring {
+            animation: pulse-gold 2s infinite;
+        }
+        /* Animasi kocok dadu */
+        @keyframes dice-roll {
+            0% { transform: rotate(0deg) scale(1); }
+            25% { transform: rotate(-18deg) scale(1.12); }
+            50% { transform: rotate(18deg) scale(0.95); }
+            75% { transform: rotate(-12deg) scale(1.08); }
+            100% { transform: rotate(0deg) scale(1); }
+        }
+        .dice-rolling {
+            animation: dice-roll 0.16s linear infinite;
+            background: linear-gradient(145deg, #fffdf5, #e8dfca) !important;
+            border-color: #b8904a !important;
+        }
+        /* Styling kartu pilihan pemain di menu awal */
+        .player-option-card {
+            transition: all 0.2s ease;
+            border: 2px solid #d8cbb0;
+            background: #fdfbf5;
+        }
+        .player-option-card.selected {
+            border-color: #8c6d3f;
+            background: #f0e6ce;
+            box-shadow: 0 4px 12px rgba(140, 109, 63, 0.25);
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body class="relative w-screen h-screen">
+
+    <!-- Wadah Kanvas 3D -->
+    <div id="game-container" class="w-full h-full absolute inset-0 z-0"></div>
+
+    <!-- Header Klasik Atas -->
+    <header class="absolute top-2 md:top-3 left-1/2 -translate-x-1/2 z-10 pointer-events-none flex flex-col items-center w-[94%] md:w-auto">
+        <div class="classic-panel px-4 py-1.5 md:px-6 md:py-2 rounded-xl flex items-center justify-center gap-2 md:gap-3 pointer-events-auto">
+            <span class="w-2 h-2 md:w-2.5 md:h-2.5 rounded-full bg-[#8c6d3f] shrink-0"></span>
+            <h1 class="font-classic text-sm sm:text-base md:text-2xl font-black tracking-widest text-[#2b1e0c] whitespace-nowrap">
+                WORD IN MONOPOLY
+            </h1>
+            <span class="w-2 h-2 md:w-2.5 md:h-2.5 rounded-full bg-[#8c6d3f] shrink-0"></span>
+            <span id="hud-timer" class="hidden ml-1 px-2 py-0.5 rounded-lg bg-[#2b3d33] text-[#f4efe0] font-mono text-xs font-bold tracking-wider">
+                00:00
+            </span>
+            <button type="button" id="hud-music-btn" title="Musik Klasik" class="ml-1 px-2 py-0.5 rounded-lg bg-[#e8dfca] hover:bg-[#d8cbb0] border border-[#8c6d3f]/50 text-[#2b1e0c] text-xs font-bold cursor-pointer transition">
+                ♪
+            </button>
+            <button type="button" id="hud-pause-btn" title="Pause Permainan" class="px-2 py-0.5 rounded-lg bg-[#e8dfca] hover:bg-[#d8cbb0] border border-[#8c6d3f]/50 text-[#2b1e0c] text-xs font-bold cursor-pointer transition">
+                ⏸
+            </button>
+        </div>
+    </header>
+
+    <!-- Panel Kiri (Desktop) / Baris Atas (Mobile): Informasi Pemain -->
+    <aside class="absolute top-12 md:top-20 left-1.5 right-1.5 md:right-auto md:left-5 z-10 md:w-64 flex flex-col gap-1.5 md:gap-3 pointer-events-none">
+        <div id="players-list" class="grid grid-cols-2 sm:grid-cols-4 md:flex md:flex-col gap-1 md:gap-2.5 pointer-events-auto">
+            <!-- Daftar pemain akan diisi secara dinamis oleh JS -->
+        </div>
+
+        <!-- Log Aktivitas Permainan (Hanya tampil di layar tablet/desktop agar HP tetap lega) -->
+        <div class="classic-panel rounded-xl p-3 pointer-events-auto hidden md:flex flex-col max-h-52">
+            <h3 class="font-classic text-xs font-bold uppercase tracking-wider text-[#5e4725] border-b border-[#8c6d3f]/30 pb-1.5 mb-2">
+                Catatan Transaksi
+            </h3>
+            <div id="game-log" class="text-xs space-y-1.5 overflow-y-auto custom-scroll pr-1 text-[#2c251a]">
+                <p class="italic opacity-75">Selamat datang di WORD IN MONOPOLY! Putar dadu untuk memulai.</p>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Panel Kanan (Desktop) / Baris Bawah (Mobile): Kontrol Kamera & Aksi Giliran -->
+    <aside class="absolute bottom-2 left-2 right-2 md:bottom-auto md:left-auto md:top-20 md:right-5 z-10 md:w-60 flex flex-col gap-2 md:gap-3 pointer-events-none">
+        <!-- Kontrol Utama -->
+        <div class="classic-panel rounded-xl p-2.5 md:p-4 pointer-events-auto flex flex-row md:flex-col items-center justify-between md:justify-center gap-2 md:gap-3">
+            <!-- Info Giliran & Dadu -->
+            <div class="flex items-center md:flex-col gap-2.5 md:gap-2 md:w-full md:border-b md:border-[#8c6d3f]/30 md:pb-2">
+                <div class="text-left md:text-center">
+                    <p class="text-[9px] md:text-[11px] uppercase tracking-wider font-semibold text-[#6b532e] leading-none">Giliran</p>
+                    <p id="current-turn-name" class="font-classic text-xs md:text-base font-bold text-[#1f241f] mt-0.5 whitespace-nowrap">-</p>
+                </div>
+
+                <!-- Tampilan Dadu -->
+                <div class="flex items-center justify-center gap-1.5 md:gap-4 md:py-1">
+                    <div id="die-1" class="w-9 h-9 md:w-12 md:h-12 rounded-lg bg-white border-2 border-[#8c6d3f] shadow-md flex items-center justify-center text-lg md:text-2xl font-bold text-[#1f241f]">
+                        1
+                    </div>
+                    <div id="die-2" class="w-9 h-9 md:w-12 md:h-12 rounded-lg bg-white border-2 border-[#8c6d3f] shadow-md flex items-center justify-center text-lg md:text-2xl font-bold text-[#1f241f]">
+                        1
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tombol Aksi & Kamera Mobile -->
+            <div class="flex flex-col gap-1.5 flex-1 md:w-full max-w-[160px] md:max-w-none">
+                <button id="btn-roll" class="classic-btn w-full py-2 md:py-2.5 rounded-lg font-classic font-bold text-xs md:text-sm tracking-wider uppercase cursor-pointer">
+                    Lempar Dadu
+                </button>
+                <button id="btn-end-turn" class="hidden w-full py-2 rounded-lg bg-[#2b3d33] hover:bg-[#3a5244] text-[#f4efe0] border border-[#1a241e] font-classic font-bold text-[11px] md:text-xs tracking-wider uppercase transition cursor-pointer">
+                    Akhiri Giliran
+                </button>
+                <!-- Tombol Kamera ringkas khusus Mobile -->
+                <div class="grid grid-cols-2 gap-1 md:hidden">
+                    <button id="cam-top-mobile" class="px-1.5 py-1 text-[10px] font-semibold rounded bg-[#e8dfca] border border-[#8c6d3f]/50 text-[#2b1e0c] cursor-pointer">
+                        Atas
+                    </button>
+                    <button id="cam-angle-mobile" class="px-1.5 py-1 text-[10px] font-semibold rounded bg-[#e8dfca] border border-[#8c6d3f]/50 text-[#2b1e0c] cursor-pointer">
+                        Isometrik
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Kontrol Kamera Desktop -->
+        <div class="classic-panel rounded-xl p-3 pointer-events-auto hidden md:flex flex-col gap-2">
+            <h3 class="font-classic text-[11px] font-bold uppercase tracking-wider text-[#5e4725] text-center">
+                Sudut Pandang Kamera
+            </h3>
+            <div class="grid grid-cols-2 gap-1.5">
+                <button id="cam-top" class="px-2 py-1.5 text-xs font-semibold rounded bg-[#e8dfca] hover:bg-[#d8cbb0] border border-[#8c6d3f]/50 text-[#2b1e0c] cursor-pointer">
+                    Atas Penuh
+                </button>
+                <button id="cam-angle" class="px-2 py-1.5 text-xs font-semibold rounded bg-[#e8dfca] hover:bg-[#d8cbb0] border border-[#8c6d3f]/50 text-[#2b1e0c] cursor-pointer">
+                    Isometrik
+                </button>
+            </div>
+            <p class="text-[10px] text-center text-[#6b532e] leading-tight">
+                Geser layar untuk memutar &bull; Scroll untuk zoom
+            </p>
+        </div>
+    </aside>
+
+    <!-- Modal Aksi / Info (Properti, Sewa, Musibah, Menang) -->
+    <div id="action-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-[#0f1713]/80 backdrop-blur-sm p-4">
+        <div class="classic-panel rounded-2xl max-w-sm w-full overflow-hidden shadow-2xl border-2 border-[#b8904a] text-center">
+            <div id="modal-header" class="px-5 py-3 text-[#fffdf5] font-classic font-bold tracking-wider uppercase text-sm border-b border-[#3a2d1b]">
+                Judul
+            </div>
+            <div class="p-5 flex flex-col gap-3 bg-[#f4efe0]">
+                <p id="modal-desc" class="text-sm font-medium text-[#1f241f]"></p>
+                <div id="modal-body" class="text-xs text-[#3a2d1b] bg-[#e8dfca]/70 rounded-xl p-3 border border-[#8c6d3f]/30 space-y-1"></div>
+                <div id="modal-actions" class="flex items-center justify-center gap-2 pt-1 flex-wrap"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Pause -->
+    <div id="pause-modal" class="hidden fixed inset-0 z-[55] flex items-center justify-center bg-[#0f1713]/85 backdrop-blur-sm p-4">
+        <div class="classic-panel rounded-2xl max-w-xs w-full overflow-hidden shadow-2xl border-2 border-[#b8904a] text-center">
+            <div class="bg-[#1f2e25] px-5 py-3 text-[#f4efe0] font-classic font-bold tracking-widest uppercase text-sm border-b border-[#8c6d3f]">
+                Permainan Dijeda
+            </div>
+            <div class="p-5 flex flex-col gap-2.5 bg-[#f4efe0]">
+                <button type="button" id="btn-resume" class="classic-btn w-full py-2.5 rounded-lg font-classic font-bold text-xs tracking-wider uppercase cursor-pointer">
+                    Lanjutkan
+                </button>
+                <button type="button" id="btn-back-menu" class="w-full py-2.5 rounded-lg bg-[#e8dfca] hover:bg-[#d8cbb0] border border-[#8c6d3f] text-[#2b1e0c] font-classic font-bold text-xs tracking-wider uppercase cursor-pointer transition">
+                    Kembali ke Menu Awal
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Peraturan (Rules) -->
+    <div id="rules-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-[#0f1713]/85 backdrop-blur-sm p-4">
+        <div class="classic-panel rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border-2 border-[#b8904a]">
+            <div class="bg-[#1f2e25] px-5 py-3 text-[#f4efe0] font-classic font-bold tracking-widest uppercase text-sm border-b border-[#8c6d3f] flex items-center justify-between">
+                <span id="rules-title">Peraturan & Cara Bermain</span>
+                <button type="button" id="btn-close-rules" class="text-[#d4af63] hover:text-white text-lg font-bold leading-none cursor-pointer">✕</button>
+            </div>
+            <div id="rules-content" class="p-5 text-xs text-[#2c251a] space-y-2.5 max-h-[60vh] overflow-y-auto custom-scroll bg-[#f4efe0] leading-relaxed">
+                <!-- Diisi dinamis sesuai bahasa -->
+            </div>
+            <div class="p-3 bg-[#e8dfca] border-t border-[#8c6d3f]/30 text-center">
+                <button type="button" id="btn-rules-ok" class="classic-btn px-6 py-2 rounded-lg font-classic font-bold text-xs tracking-wider uppercase cursor-pointer">
+                    Mengerti
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Mulai Permainan (Menu Profesional) -->
+    <div id="start-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-[#0f1713]/90 backdrop-blur-md p-4">
+        <div class="classic-panel rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border-2 border-[#b8904a]">
+            <!-- Header Menu Eksekutif -->
+            <div class="bg-gradient-to-b from-[#1f2e25] to-[#141f19] px-6 py-7 text-center border-b-2 border-[#8c6d3f] relative">
+                <div class="w-14 h-14 mx-auto rounded-full bg-gradient-to-br from-[#d4af63] to-[#8c6d3f] flex items-center justify-center shadow-lg border-2 border-[#f4efe0]/40 mb-3">
+                    <span class="font-classic text-3xl font-black text-[#141f19]">W</span>
+                </div>
+                <h1 class="font-classic text-2xl md:text-3xl font-black text-[#f4efe0] tracking-[0.14em] drop-shadow">
+                    WORD IN MONOPOLY
+                </h1>
+                <div class="flex items-center justify-center gap-2 mt-2">
+                    <span class="h-[1px] w-8 bg-[#b8904a]/60"></span>
+                    <p class="text-[10px] font-semibold tracking-[0.25em] text-[#d4af63] uppercase">
+                        3D Classic Edition
+                    </p>
+                    <span class="h-[1px] w-8 bg-[#b8904a]/60"></span>
+                </div>
+            </div>
+
+            <!-- Konten Pengaturan Permainan -->
+            <div class="p-6 flex flex-col gap-5 bg-[#f4efe0]">
+                <div>
+                    <label class="block font-classic text-xs font-bold text-[#5e4725] mb-2.5 uppercase tracking-wider text-center">
+                        Pilih Jumlah Pemain
+                    </label>
+                    <div class="grid grid-cols-3 gap-2.5" id="player-count-cards">
+                        <button type="button" data-count="2" class="player-option-card rounded-xl py-3 px-2 text-center cursor-pointer">
+                            <div class="font-classic text-lg font-black text-[#2b1e0c]">2</div>
+                            <div class="text-[10px] font-semibold text-[#6b532e] uppercase">Duel</div>
+                        </button>
+                        <button type="button" data-count="3" class="player-option-card rounded-xl py-3 px-2 text-center cursor-pointer">
+                            <div class="font-classic text-lg font-black text-[#2b1e0c]">3</div>
+                            <div class="text-[10px] font-semibold text-[#6b532e] uppercase">Trio</div>
+                        </button>
+                        <button type="button" data-count="4" class="player-option-card selected rounded-xl py-3 px-2 text-center cursor-pointer">
+                            <div class="font-classic text-lg font-black text-[#2b1e0c]">4</div>
+                            <div class="text-[10px] font-semibold text-[#6b532e] uppercase">Klasik</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Mode Permainan: PvP vs Komputer (AI) -->
+                <div>
+                    <label id="label-mode" class="block font-classic text-xs font-bold text-[#5e4725] mb-2 uppercase tracking-wider text-center">
+                        Mode Permainan
+                    </label>
+                    <div class="grid grid-cols-2 gap-2" id="game-mode-cards">
+                        <button type="button" data-mode="pvp" class="player-option-card selected rounded-xl py-2 px-2 text-center cursor-pointer">
+                            <div class="font-classic text-xs font-black text-[#2b1e0c]">PvP (Teman)</div>
+                        </button>
+                        <button type="button" data-mode="ai" class="player-option-card rounded-xl py-2 px-2 text-center cursor-pointer">
+                            <div class="font-classic text-xs font-black text-[#2b1e0c]">VS Komputer</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Pilihan Durasi Waktu -->
+                <div>
+                    <label class="block font-classic text-xs font-bold text-[#5e4725] mb-2 uppercase tracking-wider text-center">
+                        Batas Waktu Permainan
+                    </label>
+                    <div class="grid grid-cols-4 gap-1.5" id="time-limit-cards">
+                        <button type="button" data-minutes="5" class="player-option-card rounded-xl py-2 px-1 text-center cursor-pointer">
+                            <div class="font-classic text-sm font-black text-[#2b1e0c]">5m</div>
+                        </button>
+                        <button type="button" data-minutes="10" class="player-option-card selected rounded-xl py-2 px-1 text-center cursor-pointer">
+                            <div class="font-classic text-sm font-black text-[#2b1e0c]">10m</div>
+                        </button>
+                        <button type="button" data-minutes="15" class="player-option-card rounded-xl py-2 px-1 text-center cursor-pointer">
+                            <div class="font-classic text-sm font-black text-[#2b1e0c]">15m</div>
+                        </button>
+                        <button type="button" data-minutes="0" class="player-option-card rounded-xl py-2 px-1 text-center cursor-pointer">
+                            <div class="font-classic text-xs font-black text-[#2b1e0c]">∞</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Ringkasan Fitur & SFX -->
+                <div class="flex flex-col gap-2">
+                    <div class="flex items-center justify-between bg-[#e8dfca]/70 px-4 py-2 rounded-xl border border-[#8c6d3f]/30 text-xs text-[#3a2d1b]">
+                        <span id="label-lang" class="font-medium">Bahasa (Language)</span>
+                        <div class="flex gap-1">
+                            <button type="button" id="lang-id-btn" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#2b3d33] text-[#f4efe0] cursor-pointer transition">ID</button>
+                            <button type="button" id="lang-en-btn" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-gray-400 text-white cursor-pointer transition">EN</button>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between bg-[#e8dfca]/70 px-4 py-2 rounded-xl border border-[#8c6d3f]/30 text-xs text-[#3a2d1b]">
+                        <span id="label-sfx" class="font-medium">Efek Suara (SFX)</span>
+                        <button type="button" id="toggle-sfx-btn" class="px-3 py-1 rounded-full text-[11px] font-bold bg-[#2b3d33] text-[#f4efe0] cursor-pointer transition">
+                            AKTIF
+                        </button>
+                    </div>
+                    <div class="flex items-center justify-between bg-[#e8dfca]/70 px-4 py-2 rounded-xl border border-[#8c6d3f]/30 text-xs text-[#3a2d1b]">
+                        <span id="label-bgm" class="font-medium">Musik Klasik (Backsound)</span>
+                        <button type="button" id="toggle-bgm-btn" class="px-3 py-1 rounded-full text-[11px] font-bold bg-[#2b3d33] text-[#f4efe0] cursor-pointer transition">
+                            AKTIF
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button" id="btn-rules" class="col-span-1 py-3.5 rounded-xl bg-[#e8dfca] hover:bg-[#d8cbb0] border-2 border-[#8c6d3f] text-[#2b1e0c] font-classic font-bold text-xs tracking-wider uppercase cursor-pointer transition">
+                        RULES
+                    </button>
+                    <button id="btn-start-game" class="col-span-2 classic-btn py-3.5 rounded-xl font-classic font-bold text-sm tracking-[0.15em] uppercase cursor-pointer">
+                        Mulai Permainan
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * DATA PAPAN MONOPOLI (40 PETAK) - WORD IN MONOPOLY
+         * Menggunakan nama kota/tempat ikonik dan kata-kata klasik
+         */
+        const BOARD_SPACES = [
+            { name: "MULAI", type: "go", color: "#2d5a43", price: 0, rent: 0 },
+            { name: "JALAN MELATI", type: "property", color: "#8B4513", group: "brown", price: 60, rent: 10 },
+            { name: "DANA UMUM", type: "chest", color: "#4a6fa5", price: 0, rent: 0 },
+            { name: "JALAN MAWAR", type: "property", color: "#8B4513", group: "brown", price: 60, rent: 12 },
+            { name: "PAJAK JALAN", type: "tax", color: "#555555", price: 0, rent: 200 },
+            { name: "STASIUN BARAT", type: "railroad", color: "#1a1a1a", price: 200, rent: 50 },
+            { name: "KAMPUNG SENI", type: "property", color: "#87CEEB", group: "lightblue", price: 100, rent: 16 },
+            { name: "KESEMPATAN", type: "chance", color: "#d97706", price: 0, rent: 0 },
+            { name: "TAMAN KOTA", type: "property", color: "#87CEEB", group: "lightblue", price: 100, rent: 16 },
+            { name: "PASAR BARU", type: "property", color: "#87CEEB", group: "lightblue", price: 120, rent: 20 },
+            { name: "PENJARA", type: "jail", color: "#d97706", price: 0, rent: 0 },
+            { name: "ALUN-ALUN", type: "property", color: "#DA70D6", group: "pink", price: 140, rent: 24 },
+            { name: "LISTRIK NEGARA", type: "utility", color: "#708090", price: 150, rent: 30 },
+            { name: "GALERI KATA", type: "property", color: "#DA70D6", group: "pink", price: 140, rent: 24 },
+            { name: "PLAZA INDAH", type: "property", color: "#DA70D6", group: "pink", price: 160, rent: 28 },
+            { name: "STASIUN UTARA", type: "railroad", color: "#1a1a1a", price: 200, rent: 50 },
+            { name: "BUKIT HIJAU", type: "property", color: "#FFA500", group: "orange", price: 180, rent: 32 },
+            { name: "DANA UMUM", type: "chest", color: "#4a6fa5", price: 0, rent: 0 },
+            { name: "LEMBAH PERMAI", type: "property", color: "#FFA500", group: "orange", price: 180, rent: 32 },
+            { name: "PUNCAK EMAS", type: "property", color: "#FFA500", group: "orange", price: 200, rent: 36 },
+            { name: "PARKIR BEBAS", type: "parking", color: "#2d5a43", price: 0, rent: 0 },
+            { name: "PELABUHAN RAYA", type: "property", color: "#DC143C", group: "red", price: 220, rent: 40 },
+            { name: "KESEMPATAN", type: "chance", color: "#d97706", price: 0, rent: 0 },
+            { name: "DERMAGA SENJA", type: "property", color: "#DC143C", group: "red", price: 220, rent: 40 },
+            { name: "TANJUNG HARAPAN", type: "property", color: "#DC143C", group: "red", price: 240, rent: 44 },
+            { name: "STASIUN TIMUR", type: "railroad", color: "#1a1a1a", price: 200, rent: 50 },
+            { name: "KOTA TUA", type: "property", color: "#FFD700", group: "yellow", price: 260, rent: 50 },
+            { name: "MENARA ILMU", type: "property", color: "#FFD700", group: "yellow", price: 260, rent: 50 },
+            { name: "PDAM KOTA", type: "utility", color: "#708090", price: 150, rent: 30 },
+            { name: "GEDUNG ARSIP", type: "property", color: "#FFD700", group: "yellow", price: 280, rent: 56 },
+            { name: "MASUK PENJARA", type: "gotojail", color: "#8b0000", price: 0, rent: 0 },
+            { name: "JALAN SUDIRMAN", type: "property", color: "#228B22", group: "green", price: 300, rent: 64 },
+            { name: "BULEVAR UTAMA", type: "property", color: "#228B22", group: "green", price: 300, rent: 64 },
+            { name: "DANA UMUM", type: "chest", color: "#4a6fa5", price: 0, rent: 0 },
+            { name: "WISMA NUSANTARA", type: "property", color: "#228B22", group: "green", price: 320, rent: 70 },
+            { name: "STASIUN SELATAN", type: "railroad", color: "#1a1a1a", price: 200, rent: 50 },
+            { name: "KESEMPATAN", type: "chance", color: "#d97706", price: 0, rent: 0 },
+            { name: "ISTANA NEGARA", type: "property", color: "#00008B", group: "darkblue", price: 350, rent: 80 },
+            { name: "PAJAK MEWAH", type: "tax", color: "#555555", price: 0, rent: 100 },
+            { name: "MENARA WORD", type: "property", color: "#00008B", group: "darkblue", price: 400, rent: 100 }
+        ];
+
+        const PLAYER_CONFIGS = [
+            { name: "Pemain 1", color: "#c0392b", tokenName: "Ruby" },
+            { name: "Pemain 2", color: "#2980b9", tokenName: "Sapphire" },
+            { name: "Pemain 3", color: "#27ae60", tokenName: "Emerald" },
+            { name: "Pemain 4", color: "#d4ac0d", tokenName: "Gold" }
+        ];
+
+        // State Permainan
+        let players = [];
+        let owners = new Array(40).fill(null); // index -> playerIndex
+        let houses = new Array(40).fill(0);    // index -> jumlah rumah
+        let currentPlayerIdx = 0;
+        let isAnimating = false;
+        let hasRolled = false;
+        let selectedPlayerCount = 4;
+        let selectedTimeMinutes = 10;
+        let remainingSeconds = 0;
+        let gameTimerInterval = null;
+        let isPaused = false;
+        let isGameOver = false;
+        let sfxEnabled = true;
+        let bgmEnabled = true;
+        let bgmTimer = null;
+        let bgmStep = 0;
+        let currentLang = 'id';
+        let turnCountdown = 5;
+        let turnTimerInterval = null;
+        let gameMode = 'pvp'; // 'pvp' atau 'ai'
+        let propertyMarkerMeshes = {};
+
+        // Variabel Three.js & Papan 3D
+        let scene, camera, renderer, boardGroup;
+        let spacePositions = [];
+        let playerMeshes = [];
+        let houseMeshes = {};
+        let ambientParticles = null;
+        let camAngle = 0.0;
+        let camPitch = 1.48; // Hampir tegak lurus dari atas agar seluruh papan terlihat
+        let camDistance = 58;
+        let isDragging = false;
+        let prevMouse = { x: 0, y: 0 };
+
+        function getRecommendedTopDistance() {
+            const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+            return aspect < 0.75 ? 92 : (aspect < 1.1 ? 74 : 58);
+        }
+
+        function updateCameraPosition() {
+            if (!camera) return;
+            camera.position.x = Math.sin(camAngle) * Math.cos(camPitch) * camDistance;
+            camera.position.y = Math.sin(camPitch) * camDistance;
+            camera.position.z = Math.cos(camAngle) * Math.cos(camPitch) * camDistance;
+            camera.lookAt(0, 0, 0);
+        }
+
+        function createBoardTexture() {
+            const size = 1024;
+            const c = document.createElement('canvas');
+            c.width = size;
+            c.height = size;
+            const ctx = c.getContext('2d');
+
+            // 1. Gradasi radial hangat agar papan terlihat berdimensi (tidak polos)
+            const bgGrad = ctx.createRadialGradient(size / 2, size / 2, 120, size / 2, size / 2, size * 0.65);
+            bgGrad.addColorStop(0, '#d8e3cd');
+            bgGrad.addColorStop(0.65, '#c4d2b7');
+            bgGrad.addColorStop(1, '#aebea0');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, size, size);
+
+            // 2. Motif garis silang diagonal halus (Art-Deco / Klasik)
+            ctx.save();
+            ctx.strokeStyle = 'rgba(140, 109, 63, 0.08)';
+            ctx.lineWidth = 2;
+            const step = 48;
+            for (let i = -size; i < size * 2; i += step) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i + size, size);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(i, size);
+                ctx.lineTo(i + size, 0);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // 3. Tekstur serat kertas antik halus
+            ctx.fillStyle = 'rgba(94, 71, 37, 0.04)';
+            for (let i = 0; i < 4500; i++) {
+                ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+            }
+
+            // 4. Siluet Mawar Angin / Kompas Emas di tengah papan
+            ctx.save();
+            ctx.translate(size / 2, size / 2);
+            ctx.strokeStyle = 'rgba(140, 109, 63, 0.18)';
+            ctx.fillStyle = 'rgba(140, 109, 63, 0.10)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, 0, 210, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(0, 0, 185, 0, Math.PI * 2);
+            ctx.stroke();
+            for (let i = 0; i < 8; i++) {
+                ctx.save();
+                ctx.rotate((i * Math.PI) / 4);
+                ctx.beginPath();
+                ctx.moveTo(0, -195);
+                ctx.lineTo(18, -30);
+                ctx.lineTo(0, 0);
+                ctx.lineTo(-18, -30);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+            ctx.restore();
+
+            // 5. Bingkai garis ganda klasik di tengah papan
+            ctx.strokeStyle = '#8c6d3f';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(156, 156, size - 312, size - 312);
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(168, 168, size - 336, size - 336);
+
+            // 6. Ornamen sudut emas di 4 sudut bingkai dalam
+            const corners = [
+                [176, 176, 1, 1],
+                [size - 176, 176, -1, 1],
+                [176, size - 176, 1, -1],
+                [size - 176, size - 176, -1, -1]
+            ];
+            ctx.strokeStyle = '#8c6d3f';
+            ctx.fillStyle = '#b8904a';
+            corners.forEach(([cx, cy, dx, dy]) => {
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(0, dy * 48);
+                ctx.lineTo(0, 0);
+                ctx.lineTo(dx * 48, 0);
+                ctx.stroke();
+                // Berlian kecil di sudut
+                ctx.beginPath();
+                ctx.moveTo(dx * 16, dy * 8);
+                ctx.lineTo(dx * 24, dy * 16);
+                ctx.lineTo(dx * 16, dy * 24);
+                ctx.lineTo(dx * 8, dy * 16);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Kotak putus-putus DANA UMUM (Kiri Atas)
+            ctx.save();
+            ctx.translate(360, 360);
+            ctx.rotate(-Math.PI / 4);
+            ctx.fillStyle = 'rgba(74, 111, 165, 0.08)';
+            ctx.fillRect(-115, -62, 230, 124);
+            ctx.strokeStyle = '#4a6fa5';
+            ctx.lineWidth = 6;
+            ctx.setLineDash([16, 12]);
+            ctx.strokeRect(-115, -62, 230, 124);
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#4a6fa5';
+            ctx.font = 'bold 28px Georgia, serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('DANA UMUM', 0, 0);
+            ctx.restore();
+
+            // Kotak putus-putus KESEMPATAN (Kanan Bawah)
+            ctx.save();
+            ctx.translate(664, 664);
+            ctx.rotate(-Math.PI / 4);
+            ctx.fillStyle = 'rgba(217, 119, 6, 0.08)';
+            ctx.fillRect(-115, -62, 230, 124);
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 6;
+            ctx.setLineDash([16, 12]);
+            ctx.strokeRect(-115, -62, 230, 124);
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#d97706';
+            ctx.font = 'bold 28px Georgia, serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('KESEMPATAN', 0, 0);
+            ctx.restore();
+
+            // Banner diagonal WORD IN MONOPOLY dengan bayangan lembut
+            ctx.save();
+            ctx.translate(size / 2, size / 2);
+            ctx.rotate(-Math.PI / 4);
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+            ctx.shadowBlur = 14;
+            ctx.shadowOffsetY = 6;
+            ctx.fillStyle = '#8b261d';
+            ctx.fillRect(-260, -56, 520, 112);
+            ctx.shadowColor = 'transparent';
+            ctx.strokeStyle = '#f4efe0';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(-252, -48, 504, 96);
+            ctx.fillStyle = '#f4efe0';
+            ctx.font = 'bold 42px Georgia, serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('WORD IN', 0, -18);
+            ctx.fillText('MONOPOLY', 0, 22);
+            ctx.restore();
+
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createTableTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 512;
+            const ctx = c.getContext('2d');
+
+            // Warna dasar meja hijau klasik hangat (tanpa area gelap/hitam)
+            const grad = ctx.createRadialGradient(256, 256, 40, 256, 256, 360);
+            grad.addColorStop(0, '#2a523e');
+            grad.addColorStop(1, '#1b3829');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 512, 512);
+
+            // Tekstur serat kain flanel halus
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
+            for (let i = 0; i < 6000; i++) {
+                ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(6, 6);
+            return tex;
+        }
+
+        function createWoodBaseTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 512;
+            const ctx = c.getContext('2d');
+
+            // Warna dasar kayu mahogany hangat
+            ctx.fillStyle = '#6e472b';
+            ctx.fillRect(0, 0, 512, 512);
+
+            // Serat kayu horizontal klasik
+            for (let y = 0; y < 512; y += 3) {
+                ctx.fillStyle = y % 6 === 0 ? 'rgba(138, 90, 52, 0.35)' : 'rgba(72, 42, 20, 0.28)';
+                ctx.fillRect(0, y, 512, 2);
+            }
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createSpaceTexture(space) {
+            const c = document.createElement('canvas');
+            const isCorner = ['go', 'jail', 'parking', 'gotojail'].includes(space.type);
+            c.width = isCorner ? 256 : 160;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+
+            // Latar belakang petak (krem tua untuk sudut, krem terang untuk lainnya)
+            ctx.fillStyle = isCorner ? '#e3d3b1' : '#f4efe0';
+            ctx.fillRect(0, 0, c.width, c.height);
+
+            // Motif kertas halus di dalam petak agar tidak polos
+            ctx.fillStyle = 'rgba(140, 109, 63, 0.04)';
+            for (let i = 0; i < 120; i++) {
+                ctx.fillRect(Math.random() * c.width, Math.random() * c.height, 2, 2);
+            }
+
+            // Garis tepi petak klasik + garis dalam tipis
+            ctx.strokeStyle = '#5e4725';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(2, 2, c.width - 4, c.height - 4);
+            ctx.strokeStyle = 'rgba(140, 109, 63, 0.35)';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(8, 8, c.width - 16, c.height - 16);
+
+            // Strip warna untuk properti + aksen garis emas tipis
+            if (space.type === 'property') {
+                ctx.fillStyle = space.color;
+                ctx.fillRect(4, 4, c.width - 8, 52);
+                ctx.strokeStyle = '#3a2d1b';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(4, 4, c.width - 8, 52);
+                ctx.fillStyle = 'rgba(255,255,255,0.22)';
+                ctx.fillRect(8, 8, c.width - 16, 10);
+            }
+
+            // Nama petak (dengan pembungkusan kata agar rapi)
+            ctx.fillStyle = '#1f241f';
+            ctx.font = isCorner ? 'bold 24px Georgia, serif' : 'bold 17px Georgia, serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            const words = space.name.split(' ');
+            const startY = space.type === 'property' ? 86 : (isCorner ? 58 : 48);
+            words.forEach((word, i) => {
+                ctx.fillText(word, c.width / 2, startY + i * (isCorner ? 26 : 20));
+            });
+
+            // Ilustrasi & ikon khusus untuk setiap jenis petak
+            const cx = c.width / 2;
+            if (space.type === 'property') {
+                // Siluet gedung/rumah klasik halus di tengah petak properti
+                ctx.save();
+                ctx.fillStyle = space.color;
+                ctx.globalAlpha = 0.22;
+                ctx.fillRect(cx - 26, 152, 52, 38);
+                ctx.beginPath();
+                ctx.moveTo(cx - 32, 152);
+                ctx.lineTo(cx, 128);
+                ctx.lineTo(cx + 32, 152);
+                ctx.closePath();
+                ctx.fill();
+                ctx.globalAlpha = 0.35;
+                ctx.fillStyle = '#f4efe0';
+                ctx.fillRect(cx - 16, 162, 10, 12);
+                ctx.fillRect(cx + 6, 162, 10, 12);
+                ctx.fillRect(cx - 5, 174, 10, 16);
+                ctx.restore();
+            } else if (space.type === 'railroad') {
+                ctx.font = '46px sans-serif';
+                ctx.fillText('🚂', cx, 148);
+            } else if (space.type === 'utility') {
+                const icon = space.name.includes('LISTRIK') ? '⚡' : '💧';
+                ctx.font = '46px sans-serif';
+                ctx.fillText(icon, cx, 148);
+            } else if (space.type === 'chest') {
+                ctx.strokeStyle = 'rgba(74, 111, 165, 0.35)';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(cx - 36, 118, 72, 72);
+                ctx.fillStyle = '#4a6fa5';
+                ctx.font = 'bold 54px sans-serif';
+                ctx.fillText('★', cx, 154);
+            } else if (space.type === 'chance') {
+                ctx.strokeStyle = 'rgba(217, 119, 6, 0.35)';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(cx - 36, 118, 72, 72);
+                ctx.fillStyle = '#d97706';
+                ctx.font = 'bold 60px Georgia, serif';
+                ctx.fillText('?', cx, 154);
+            } else if (space.type === 'tax') {
+                const icon = space.name.includes('MEWAH') ? '💎' : '💰';
+                ctx.font = '40px sans-serif';
+                ctx.fillText(icon, cx, 142);
+                ctx.fillStyle = '#b91c1c';
+                ctx.font = 'bold 19px sans-serif';
+                ctx.fillText(`Bayar $${space.rent}`, cx, 212);
+            } else if (space.type === 'go') {
+                // Panah merah & bonus +$200
+                ctx.fillStyle = '#8b261d';
+                ctx.beginPath();
+                ctx.moveTo(cx + 62, 165);
+                ctx.lineTo(cx - 48, 165);
+                ctx.lineTo(cx - 48, 148);
+                ctx.lineTo(cx - 82, 178);
+                ctx.lineTo(cx - 48, 208);
+                ctx.lineTo(cx - 48, 191);
+                ctx.lineTo(cx + 62, 191);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = '#2d5a43';
+                ctx.font = 'bold 24px sans-serif';
+                ctx.fillText('+$200', cx, 128);
+            } else if (space.type === 'jail') {
+                // Ilustrasi jeruji besi penjara
+                ctx.fillStyle = 'rgba(217, 119, 6, 0.25)';
+                ctx.fillRect(cx - 60, 108, 120, 105);
+                ctx.strokeStyle = '#3a2d1b';
+                ctx.lineWidth = 6;
+                ctx.strokeRect(cx - 60, 108, 120, 105);
+                for (let b = -36; b <= 36; b += 24) {
+                    ctx.beginPath();
+                    ctx.moveTo(cx + b, 108);
+                    ctx.lineTo(cx + b, 213);
+                    ctx.stroke();
+                }
+            } else if (space.type === 'parking') {
+                ctx.font = '64px sans-serif';
+                ctx.fillText('🚗', cx, 168);
+            } else if (space.type === 'gotojail') {
+                ctx.font = '64px sans-serif';
+                ctx.fillText('👮', cx, 168);
+            }
+
+            if (space.price > 0) {
+                ctx.fillStyle = '#3a2d1b';
+                ctx.font = 'bold 19px sans-serif';
+                ctx.fillText(`$${space.price}`, cx, 224);
+            }
+
+            return new THREE.CanvasTexture(c);
+        }
+
+        function initThree() {
+            const container = document.getElementById('game-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color('#2d523f');
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / Math.max(1, window.innerHeight), 0.5, 300);
+            camDistance = getRecommendedTopDistance();
+            updateCameraPosition();
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            container.innerHTML = '';
+            container.appendChild(renderer.domElement);
+
+            // Pencahayaan klasik seimbang agar tekstur papan tidak silau/pucat
+            const ambient = new THREE.AmbientLight(0xfff8e7, 0.55);
+            scene.add(ambient);
+            const hemiLight = new THREE.HemisphereLight(0xfff8e7, 0x264a38, 0.25);
+            scene.add(hemiLight);
+            const dirLight = new THREE.DirectionalLight(0xfff5dc, 0.35);
+            dirLight.position.set(25, 60, 20);
+            dirLight.castShadow = true;
+            scene.add(dirLight);
+
+            // Permukaan meja flanel hijau luas di bawah papan
+            const tableGeo = new THREE.PlaneGeometry(240, 240);
+            const tableMat = new THREE.MeshStandardMaterial({ map: createTableTexture(), roughness: 0.9 });
+            const tableMesh = new THREE.Mesh(tableGeo, tableMat);
+            tableMesh.rotation.x = -Math.PI / 2;
+            tableMesh.position.y = -1.25;
+            tableMesh.receiveShadow = true;
+            scene.add(tableMesh);
+
+            boardGroup = new THREE.Group();
+            scene.add(boardGroup);
+
+            // Alas papan besar 44 x 44 dengan tekstur kayu mahogany
+            const boardSize = 44;
+            const baseGeo = new THREE.BoxGeometry(boardSize, 1.2, boardSize);
+            const baseMat = new THREE.MeshStandardMaterial({ map: createWoodBaseTexture(), roughness: 0.65 });
+            const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+            baseMesh.position.y = -0.6;
+            baseMesh.receiveShadow = true;
+            boardGroup.add(baseMesh);
+
+            const topGeo = new THREE.PlaneGeometry(boardSize - 1, boardSize - 1);
+            const topMat = new THREE.MeshStandardMaterial({ map: createBoardTexture(), roughness: 0.9, metalness: 0 });
+            const topMesh = new THREE.Mesh(topGeo, topMat);
+            topMesh.rotation.x = -Math.PI / 2;
+            topMesh.position.y = 0.02;
+            topMesh.receiveShadow = true;
+            boardGroup.add(topMesh);
+
+            // Dekorasi 3D di atas & sekeliling papan agar tidak sepi saat fullscreen
+            addTableDecorations(boardSize);
+
+            // Bangun 40 petak di sekeliling papan
+            spacePositions = [];
+            const cornerSize = 6.2;
+            const stepSize = (boardSize - 2 * cornerSize) / 9;
+            const half = boardSize / 2;
+
+            for (let i = 0; i < 40; i++) {
+                let x = 0, z = 0, rotY = 0, w = stepSize, d = cornerSize;
+                if (i === 0) {
+                    x = half - cornerSize / 2; z = half - cornerSize / 2; w = cornerSize; d = cornerSize;
+                } else if (i < 10) {
+                    x = half - cornerSize - (i - 0.5) * stepSize; z = half - cornerSize / 2; rotY = 0;
+                } else if (i === 10) {
+                    x = -half + cornerSize / 2; z = half - cornerSize / 2; w = cornerSize; d = cornerSize;
+                } else if (i < 20) {
+                    x = -half + cornerSize / 2; z = half - cornerSize - (i - 10 - 0.5) * stepSize; rotY = Math.PI / 2;
+                } else if (i === 20) {
+                    x = -half + cornerSize / 2; z = -half + cornerSize / 2; w = cornerSize; d = cornerSize;
+                } else if (i < 30) {
+                    x = -half + cornerSize + (i - 20 - 0.5) * stepSize; z = -half + cornerSize / 2; rotY = Math.PI;
+                } else if (i === 30) {
+                    x = half - cornerSize / 2; z = -half + cornerSize / 2; w = cornerSize; d = cornerSize;
+                } else {
+                    x = half - cornerSize / 2; z = -half + cornerSize + (i - 30 - 0.5) * stepSize; rotY = -Math.PI / 2;
+                }
+
+                const tileGeo = new THREE.BoxGeometry(w - 0.12, 0.22, d - 0.12);
+                const tex = createSpaceTexture(BOARD_SPACES[i]);
+                const tileMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88, metalness: 0 });
+                const tileMesh = new THREE.Mesh(tileGeo, tileMat);
+                tileMesh.position.set(x, 0.11, z);
+                tileMesh.rotation.y = rotY;
+                tileMesh.receiveShadow = true;
+                boardGroup.add(tileMesh);
+
+                spacePositions.push({ x, y: 0.35, z, rotY });
+            }
+
+            // Kontrol kamera mouse & sentuh
+            const dom = renderer.domElement;
+            dom.addEventListener('pointerdown', (e) => { isDragging = true; prevMouse = { x: e.clientX, y: e.clientY }; });
+            window.addEventListener('pointerup', () => { isDragging = false; });
+            window.addEventListener('pointermove', (e) => {
+                if (!isDragging) return;
+                const dx = e.clientX - prevMouse.x;
+                const dy = e.clientY - prevMouse.y;
+                prevMouse = { x: e.clientX, y: e.clientY };
+                camAngle -= dx * 0.006;
+                camPitch = Math.max(0.45, Math.min(1.52, camPitch + dy * 0.005));
+                updateCameraPosition();
+            });
+            dom.addEventListener('wheel', (e) => {
+                camDistance = Math.max(30, Math.min(120, camDistance + e.deltaY * 0.04));
+                updateCameraPosition();
+            }, { passive: true });
+
+            // Tombol preset kamera desktop & mobile
+            const setTop = () => { camAngle = 0; camPitch = 1.48; camDistance = getRecommendedTopDistance(); updateCameraPosition(); };
+            const setIso = () => { camAngle = 0.68; camPitch = 0.78; camDistance = getRecommendedTopDistance() + 2; updateCameraPosition(); };
+            ['cam-top', 'cam-top-mobile'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('click', setTop); });
+            ['cam-angle', 'cam-angle-mobile'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('click', setIso); });
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        function addTableDecorations(boardSize) {
+            const decoGroup = new THREE.Group();
+            boardGroup.add(decoGroup);
+
+            // 1. Tumpukan Kartu 3D di tengah papan (DANA UMUM & KESEMPATAN)
+            const makeCardDeck = (x, z, colorHex, rotY) => {
+                const deck = new THREE.Group();
+                const body = new THREE.Mesh(
+                    new THREE.BoxGeometry(6.2, 0.9, 3.6),
+                    new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.65 })
+                );
+                body.position.y = 0.48;
+                body.castShadow = true;
+                body.receiveShadow = true;
+                deck.add(body);
+
+                const topCard = new THREE.Mesh(
+                    new THREE.BoxGeometry(5.9, 0.08, 3.3),
+                    new THREE.MeshStandardMaterial({ color: 0xf4efe0, roughness: 0.85 })
+                );
+                topCard.position.y = 0.96;
+                deck.add(topCard);
+
+                deck.position.set(x, 0, z);
+                deck.rotation.y = rotY;
+                decoGroup.add(deck);
+            };
+            makeCardDeck(-6.2, -6.2, 0x3b5998, Math.PI / 4);
+            makeCardDeck(6.2, 6.2, 0xd97706, Math.PI / 4);
+
+            // 2. Tumpukan Koin Emas 3D di sekitar papan
+            const coinMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.25, metalness: 0.75 });
+            const makeCoinStack = (x, z, count) => {
+                for (let i = 0; i < count; i++) {
+                    const coin = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.28, 20), coinMat);
+                    coin.position.set(x, -1.1 + i * 0.29, z);
+                    coin.castShadow = true;
+                    decoGroup.add(coin);
+                }
+            };
+            makeCoinStack(-26, 14, 5);
+            makeCoinStack(-28.5, 11.5, 3);
+            makeCoinStack(26.5, -14, 6);
+            makeCoinStack(29, -11, 4);
+
+            // 3. Tumpukan Uang Kertas Klasik di sisi meja
+            const billColors = [0x2ecc71, 0xe67e22, 0x3498db];
+            billColors.forEach((col, i) => {
+                const stack = new THREE.Mesh(
+                    new THREE.BoxGeometry(5.5, 0.65, 2.8),
+                    new THREE.MeshStandardMaterial({ color: col, roughness: 0.8 })
+                );
+                stack.position.set(-27.5, -0.92, -6 - i * 4.2);
+                stack.rotation.y = 0.25 + i * 0.12;
+                stack.castShadow = true;
+                decoGroup.add(stack);
+            });
+
+            // 4. Sepasang Dadu 3D di sisi kanan bawah meja
+            const diceMat = new THREE.MeshStandardMaterial({ color: 0xfdfbf5, roughness: 0.35 });
+            const makePropDie = (x, z, rotY) => {
+                const die = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 2.2), diceMat);
+                die.position.set(x, -0.15, z);
+                die.rotation.y = rotY;
+                die.castShadow = true;
+                decoGroup.add(die);
+            };
+            makePropDie(26.5, 10, 0.4);
+            makePropDie(29.2, 13, -0.6);
+
+            // 5. Cangkir Kopi Eksekutif 3D di sudut atas kanan
+            const cupGroup = new THREE.Group();
+            const cupMat = new THREE.MeshStandardMaterial({ color: 0xf4efe0, roughness: 0.25 });
+            const saucer = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 2.4, 0.35, 24), cupMat);
+            saucer.position.y = -1.07;
+            const cup = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 1.6, 2.6, 24), cupMat);
+            cup.position.y = 0.35;
+            cup.castShadow = true;
+            const coffee = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.75, 1.75, 0.1, 24),
+                new THREE.MeshStandardMaterial({ color: 0x3b2414, roughness: 0.2 })
+            );
+            coffee.position.y = 1.55;
+            cupGroup.add(saucer, cup, coffee);
+            cupGroup.position.set(27.5, 0, -25);
+            decoGroup.add(cupGroup);
+
+            // 6. Bingkai Sudut Emas pada papan
+            const half = boardSize / 2;
+            const cornerMat = new THREE.MeshStandardMaterial({ color: 0xd4af63, roughness: 0.3, metalness: 0.65 });
+            [[-half, -half], [half, -half], [-half, half], [half, half]].forEach(([cx, cz]) => {
+                const cap = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.5, 2.2), cornerMat);
+                cap.position.set(cx, -0.5, cz);
+                decoGroup.add(cap);
+            });
+
+            // 7. Partikel Debu Emas Halus melayang pelan
+            const pCount = 80;
+            const pGeo = new THREE.BufferGeometry();
+            const pPos = new Float32Array(pCount * 3);
+            for (let i = 0; i < pCount; i++) {
+                pPos[i * 3] = (Math.random() - 0.5) * 90;
+                pPos[i * 3 + 1] = 2 + Math.random() * 22;
+                pPos[i * 3 + 2] = (Math.random() - 0.5) * 90;
+            }
+            pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+            const pMat = new THREE.PointsMaterial({ color: 0xf4d38a, size: 0.45, transparent: true, opacity: 0.55 });
+            ambientParticles = new THREE.Points(pGeo, pMat);
+            scene.add(ambientParticles);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (ambientParticles) {
+                ambientParticles.rotation.y += 0.0005;
+            }
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+        }
+
+        function createPlayerToken(colorHex) {
+            const group = new THREE.Group();
+            const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.28, metalness: 0.35 });
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 0.45, 20), mat);
+            base.position.y = 0.22;
+            const body = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.4, 20), mat);
+            body.position.y = 1.05;
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.45, 18, 18), mat);
+            head.position.y = 1.85;
+            [base, body, head].forEach(m => { m.castShadow = true; group.add(m); });
+            return group;
+        }
+
+        function addHouseMesh(spaceIdx, count) {
+            const pos = spacePositions[spaceIdx];
+            if (!pos) return;
+            if (!houseMeshes[spaceIdx]) houseMeshes[spaceIdx] = [];
+
+            // Bersihkan bangunan lama agar bisa berubah bentuk sesuai level
+            houseMeshes[spaceIdx].forEach(m => boardGroup.remove(m));
+            houseMeshes[spaceIdx] = [];
+
+            const ownerIdx = owners[spaceIdx];
+            const roofColor = ownerIdx !== null ? players[ownerIdx].color : '#1e8449';
+
+            if (count >= 4) {
+                // Level 4: HOTEL MEWAH 3D bertingkat dengan atap emas
+                const hotel = new THREE.Group();
+                const body = new THREE.Mesh(
+                    new THREE.BoxGeometry(2.2, 2.2, 1.5),
+                    new THREE.MeshStandardMaterial({ color: 0x9b2226, roughness: 0.4 })
+                );
+                body.position.y = 1.1;
+                body.castShadow = true;
+
+                const crown = new THREE.Mesh(
+                    new THREE.BoxGeometry(2.4, 0.35, 1.7),
+                    new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.3, metalness: 0.65 })
+                );
+                crown.position.y = 2.35;
+                crown.castShadow = true;
+
+                hotel.add(body, crown);
+                hotel.position.set(pos.x, 0.25, pos.z);
+                hotel.rotation.y = pos.rotY;
+                boardGroup.add(hotel);
+                houseMeshes[spaceIdx].push(hotel);
+            } else {
+                // Level 1-3: Rumah 3D dengan atap segitiga klasik
+                for (let i = 0; i < count; i++) {
+                    const house = new THREE.Group();
+                    const base = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.85, 0.65, 0.85),
+                        new THREE.MeshStandardMaterial({ color: 0xf4efe0, roughness: 0.7 })
+                    );
+                    base.position.y = 0.32;
+                    base.castShadow = true;
+
+                    const roof = new THREE.Mesh(
+                        new THREE.ConeGeometry(0.75, 0.55, 4),
+                        new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.45 })
+                    );
+                    roof.position.y = 0.92;
+                    roof.rotation.y = Math.PI / 4;
+                    roof.castShadow = true;
+
+                    house.add(base, roof);
+                    const offset = (i - (count - 1) / 2) * 1.1;
+                    house.position.set(
+                        pos.x + Math.cos(pos.rotY) * offset,
+                        0.25,
+                        pos.z - Math.sin(pos.rotY) * offset
+                    );
+                    house.rotation.y = pos.rotY;
+                    boardGroup.add(house);
+                    houseMeshes[spaceIdx].push(house);
+                }
+            }
+        }
+
+        function updatePropertyMarker(spaceIdx, playerIdx) {
+            const pos = spacePositions[spaceIdx];
+            if (!pos) return;
+            if (propertyMarkerMeshes[spaceIdx]) {
+                boardGroup.remove(propertyMarkerMeshes[spaceIdx]);
+                delete propertyMarkerMeshes[spaceIdx];
+            }
+            if (playerIdx === null) return;
+            const color = players[playerIdx].color;
+            const marker = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.42, 0.48, 0.25, 16),
+                new THREE.MeshStandardMaterial({ color: color, roughness: 0.35, metalness: 0.3 })
+            );
+            marker.position.set(pos.x, 0.35, pos.z);
+            marker.castShadow = true;
+            boardGroup.add(marker);
+            propertyMarkerMeshes[spaceIdx] = marker;
+        }
+
+        function addLog(html) {
+            const logEl = document.getElementById('game-log');
+            if (!logEl) return;
+            const p = document.createElement('p');
+            p.innerHTML = html;
+            logEl.prepend(p);
+        }
+
+        function calculateNetWorth(p) {
+            let worth = p.money;
+            p.properties.forEach(idx => {
+                const sp = BOARD_SPACES[idx];
+                worth += (sp ? sp.price : 0) + (houses[idx] * Math.floor((sp ? sp.price : 0) * 0.5));
+            });
+            return worth;
+        }
+
+        function stopGameTimer() {
+            if (gameTimerInterval) {
+                clearInterval(gameTimerInterval);
+                gameTimerInterval = null;
+            }
+        }
+
+        function startGameTimer() {
+            stopGameTimer();
+            const timerEl = document.getElementById('hud-timer');
+            if (!timerEl) return;
+            if (selectedTimeMinutes <= 0) {
+                timerEl.classList.add('hidden');
+                return;
+            }
+            timerEl.classList.remove('hidden');
+            const updateLabel = () => {
+                const m = Math.floor(remainingSeconds / 60).toString().padStart(2, '0');
+                const s = (remainingSeconds % 60).toString().padStart(2, '0');
+                timerEl.textContent = `${m}:${s}`;
+            };
+            updateLabel();
+            gameTimerInterval = setInterval(() => {
+                if (isPaused || isGameOver) return;
+                remainingSeconds--;
+                updateLabel();
+                if (remainingSeconds <= 0) {
+                    endGameByTime();
+                }
+            }, 1000);
+        }
+
+        function finishRollPhase() {
+            hasRolled = true;
+            stopTurnTimer();
+            document.getElementById('btn-roll').classList.add('hidden');
+            document.getElementById('btn-end-turn').classList.remove('hidden');
+        }
+
+        /**
+         * SISTEM AUDIO (Web Audio API) - SFX & Musik Klasik Latar
+         */
+        let audioCtx = null;
+
+        function ensureAudio() {
+            if (!audioCtx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) audioCtx = new AudioCtx();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+        }
+
+        function playTone(freq, duration = 0.1, type = 'sine', gainVal = 0.08) {
+            if (!sfxEnabled) return;
+            ensureAudio();
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function playDiceTickSFX() {
+            playTone(420 + Math.random() * 180, 0.04, 'triangle', 0.05);
+        }
+
+        function playHopSFX(step = 0) {
+            playTone(300 + (step % 5) * 40, 0.08, 'sine', 0.06);
+        }
+
+        function playCashSFX() {
+            playTone(523.25, 0.12, 'sine', 0.07);
+            setTimeout(() => playTone(659.25, 0.16, 'sine', 0.07), 90);
+        }
+
+        const BGM_NOTES = [
+            261.63, 329.63, 392.00, 329.63,
+            293.66, 349.23, 440.00, 349.23,
+            246.94, 293.66, 392.00, 293.66,
+            261.63, 329.63, 392.00, 523.25
+        ];
+
+        function updateBGMUI() {
+            const btn = document.getElementById('toggle-bgm-btn');
+            const hudBtn = document.getElementById('hud-music-btn');
+            const t = I18N[currentLang] || I18N.id;
+            if (btn) {
+                btn.textContent = bgmEnabled ? t.on : t.off;
+                btn.className = bgmEnabled
+                    ? 'px-3 py-1 rounded-full text-[11px] font-bold bg-[#2b3d33] text-[#f4efe0] cursor-pointer transition'
+                    : 'px-3 py-1 rounded-full text-[11px] font-bold bg-gray-400 text-white cursor-pointer transition';
+            }
+            if (hudBtn) {
+                hudBtn.style.opacity = bgmEnabled ? '1' : '0.45';
+            }
+        }
+
+        function stopBGM() {
+            if (bgmTimer) {
+                clearInterval(bgmTimer);
+                bgmTimer = null;
+            }
+        }
+
+        function startBGM() {
+            stopBGM();
+            if (!bgmEnabled) return;
+            ensureAudio();
+            bgmTimer = setInterval(() => {
+                if (!bgmEnabled || isPaused || !audioCtx) return;
+                const freq = BGM_NOTES[bgmStep % BGM_NOTES.length];
+                bgmStep++;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.02, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.55);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.6);
+            }, 520);
+        }
+
+        function toggleBGM() {
+            bgmEnabled = !bgmEnabled;
+            updateBGMUI();
+            if (bgmEnabled) {
+                startBGM();
+            } else {
+                stopBGM();
+            }
+        }
+
+        const I18N = {
+            id: {
+                turn: 'Giliran',
+                roll: 'Lempar Dadu',
+                endTurn: 'Akhiri Giliran',
+                top: 'Atas',
+                iso: 'Isometrik',
+                start: 'Mulai Permainan',
+                rules: 'RULES',
+                rulesTitle: 'Peraturan & Cara Bermain',
+                understood: 'Mengerti',
+                properties: 'Prop',
+                bankrupt: 'BANGKRUT',
+                sfx: 'Efek Suara (SFX)',
+                bgm: 'Musik Klasik (Backsound)',
+                lang: 'Bahasa (Language)',
+                on: 'AKTIF',
+                off: 'NONAKTIF',
+                autoSkip: 'tidak menekan dadu dalam 5 detik. Giliran dialihkan!',
+                rulesHtml: `
+                    <p><b>1. Tujuan:</b> Jadilah pemain terkaya saat waktu habis atau buat seluruh lawan bangkrut.</p>
+                    <p><b>2. Giliran & Batas 5 Detik:</b> Tekan <b>Lempar Dadu</b> sebelum 5 detik berakhir. Jika lewat, giliran otomatis berpindah ke pemain berikutnya.</p>
+                    <p><b>3. Properti & Rumah:</b> Beli properti kosong saat singgah. Jika singgah di properti sendiri, Anda bisa membangun rumah untuk menaikkan sewa.</p>
+                    <p><b>4. Sewa & Pajak:</b> Membayar sewa saat singgah di properti lawan. Pajak, musibah, dan bonus dapat terjadi di petak khusus.</p>
+                    <p><b>5. Kebangkrutan:</b> Jika uang jatuh di bawah $0, pemain bangkrut dan semua propertinya kembali bebas.</p>
+                    <p><b>6. Waktu Habis:</b> Pemenang ditentukan dari Total Kekayaan (Uang Tunai + Harga Properti + Nilai Rumah).</p>
+                `
+            },
+            en: {
+                turn: 'Turn',
+                roll: 'Roll Dice',
+                endTurn: 'End Turn',
+                top: 'Top',
+                iso: 'Isometric',
+                start: 'Start Game',
+                rules: 'RULES',
+                rulesTitle: 'Rules & How to Play',
+                understood: 'Got It',
+                properties: 'Props',
+                bankrupt: 'BANKRUPT',
+                sfx: 'Sound Effects (SFX)',
+                bgm: 'Classical Music (BGM)',
+                lang: 'Language (Bahasa)',
+                on: 'ON',
+                off: 'OFF',
+                autoSkip: 'did not roll within 5 seconds. Turn skipped!',
+                rulesHtml: `
+                    <p><b>1. Goal:</b> Be the richest player when time runs out or bankrupt all opponents.</p>
+                    <p><b>2. 5-Second Turn Rule:</b> Press <b>Roll Dice</b> within 5 seconds. If you miss it, the turn automatically passes to the next player.</p>
+                    <p><b>3. Properties & Houses:</b> Buy unowned properties you land on. Land on your own property to build houses and raise rent.</p>
+                    <p><b>4. Rent & Taxes:</b> Pay rent on opponent properties. Watch out for taxes, disasters, and bonuses on special tiles.</p>
+                    <p><b>5. Bankruptcy:</b> Falling below $0 results in bankruptcy and releases all your properties.</p>
+                    <p><b>6. Time Up:</b> Winner is decided by Total Net Worth (Cash + Property Prices + House Value).</p>
+                `
+            }
+        };
+
+        function applyLanguage(lang) {
+            currentLang = lang;
+            const t = I18N[lang];
+            document.getElementById('btn-start-game').textContent = t.start;
+            document.getElementById('btn-rules').textContent = t.rules;
+            document.getElementById('rules-title').textContent = t.rulesTitle;
+            document.getElementById('btn-rules-ok').textContent = t.understood;
+            document.getElementById('rules-content').innerHTML = t.rulesHtml;
+            document.getElementById('btn-end-turn').textContent = t.endTurn;
+            document.getElementById('cam-top-mobile').textContent = t.top;
+            document.getElementById('cam-angle-mobile').textContent = t.iso;
+            document.getElementById('label-sfx').textContent = t.sfx;
+            document.getElementById('label-bgm').textContent = t.bgm;
+            document.getElementById('label-lang').textContent = t.lang;
+            document.getElementById('toggle-sfx-btn').textContent = sfxEnabled ? t.on : t.off;
+            document.getElementById('toggle-bgm-btn').textContent = bgmEnabled ? t.on : t.off;
+
+            const idBtn = document.getElementById('lang-id-btn');
+            const enBtn = document.getElementById('lang-en-btn');
+            idBtn.className = lang === 'id'
+                ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#2b3d33] text-[#f4efe0] cursor-pointer transition'
+                : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-gray-400 text-white cursor-pointer transition';
+            enBtn.className = lang === 'en'
+                ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#2b3d33] text-[#f4efe0] cursor-pointer transition'
+                : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-gray-400 text-white cursor-pointer transition';
+
+            updateRollButtonText();
+            renderPlayersUI();
+        }
+
+        function updateRollButtonText() {
+            const btn = document.getElementById('btn-roll');
+            if (!btn) return;
+            const t = I18N[currentLang];
+            btn.textContent = !hasRolled && turnTimerInterval ? `${t.roll} (${turnCountdown}s)` : t.roll;
+        }
+
+        function stopTurnTimer() {
+            if (turnTimerInterval) {
+                clearInterval(turnTimerInterval);
+                turnTimerInterval = null;
+            }
+            updateRollButtonText();
+        }
+
+        function startTurnTimer() {
+            stopTurnTimer();
+            if (isGameOver || hasRolled) return;
+            turnCountdown = 5;
+            updateRollButtonText();
+            turnTimerInterval = setInterval(() => {
+                if (isPaused || isGameOver || isAnimating || hasRolled) return;
+                turnCountdown--;
+                updateRollButtonText();
+                if (turnCountdown <= 0) {
+                    stopTurnTimer();
+                    const p = players[currentPlayerIdx];
+                    if (p) addLog(`<b>${p.name}</b> ${I18N[currentLang].autoSkip}`);
+                    nextTurn();
+                }
+            }, 1000);
+        }
+
+        function endGameByTime() {
+            if (isGameOver) return;
+            isGameOver = true;
+            isPaused = true;
+            stopGameTimer();
+            const ranking = players.map(p => ({
+                name: p.name,
+                color: p.color,
+                bankrupt: p.bankrupt,
+                money: p.money,
+                props: p.properties.length,
+                worth: p.bankrupt ? 0 : calculateNetWorth(p)
+            })).sort((a, b) => b.worth - a.worth);
+
+            const winner = ranking[0];
+            const listHtml = ranking.map((r, i) => `
+                <div class="flex items-center justify-between text-left border-b border-[#8c6d3f]/20 py-1 last:border-0">
+                    <span><b>#${i + 1}</b> ${r.name} ${r.bankrupt ? '(Bangkrut)' : ''}</span>
+                    <span class="font-bold text-[#2d5a43]">$${r.worth}</span>
+                </div>
+            `).join('');
+
+            playCashSFX();
+            // Paksa modal pemenang tampil di atas modal lain
+            document.getElementById('pause-modal').classList.add('hidden');
+            showModal(
+                'WAKTU HABIS!',
+                '#2d5a43',
+                `Selamat kepada ${winner.name} sebagai pemenang terkaya!`,
+                `<p class="mb-2 text-[11px] uppercase font-bold tracking-wider">Klasemen Total Kekayaan (Uang + Properti)</p>${listHtml}`,
+                [{ label: 'Kembali ke Menu', onClick: () => backToMainMenu() }],
+                true
+            );
+        }
+
+        function checkBankruptcy(playerIdx) {
+            const p = players[playerIdx];
+            if (p.bankrupt || p.money >= 0) return false;
+
+            p.bankrupt = true;
+            p.money = 0;
+            // Bebaskan semua properti & hapus rumah
+            p.properties.forEach(idx => {
+                owners[idx] = null;
+                houses[idx] = 0;
+                updatePropertyMarker(idx, null);
+                if (houseMeshes[idx]) {
+                    houseMeshes[idx].forEach(m => boardGroup.remove(m));
+                    houseMeshes[idx] = [];
+                }
+            });
+            p.properties = [];
+            if (playerMeshes[playerIdx]) {
+                playerMeshes[playerIdx].visible = false;
+            }
+            addLog(`<b class="text-red-700">${p.name} BANGKRUT</b> dan keluar dari permainan!`);
+            renderPlayersUI();
+
+            const alive = players.filter(pl => !pl.bankrupt);
+            if (alive.length === 1) {
+                isGameOver = true;
+                stopGameTimer();
+                playCashSFX();
+                showModal(
+                    'PEMENANG!',
+                    '#2d5a43',
+                    `Semua lawan bangkrut! ${alive[0].name} memenangkan WORD IN MONOPOLY!`,
+                    `<p>Total Kekayaan: <b>$${calculateNetWorth(alive[0])}</b></p>`,
+                    [{ label: 'Kembali ke Menu', onClick: () => backToMainMenu() }]
+                );
+                return true;
+            }
+            return true;
+        }
+
+        function backToMainMenu() {
+            isPaused = false;
+            isGameOver = true;
+            stopGameTimer();
+            document.getElementById('pause-modal').classList.add('hidden');
+            document.getElementById('action-modal').classList.add('hidden');
+            document.getElementById('hud-timer').classList.add('hidden');
+            document.getElementById('start-modal').classList.remove('hidden');
+        }
+
+        function handleLanding(playerIdx) {
+            const p = players[playerIdx];
+            const spaceIdx = p.pos;
+            const space = BOARD_SPACES[spaceIdx];
+
+            // Jika giliran Komputer (AI), ambil keputusan otomatis
+            if (p.isAI) {
+                setTimeout(() => {
+                    if (isGameOver || isPaused) return;
+                    if (space.type === 'property' || space.type === 'railroad' || space.type === 'utility') {
+                        const ownerIdx = owners[spaceIdx];
+                        if (ownerIdx === null) {
+                            if (p.money >= space.price + 120) {
+                                p.money -= space.price;
+                                p.properties.push(spaceIdx);
+                                owners[spaceIdx] = playerIdx;
+                                updatePropertyMarker(spaceIdx, playerIdx);
+                                playCashSFX();
+                                addLog(`🤖 <b>${p.name}</b> membeli <b>${space.name}</b> ($${space.price}).`);
+                                renderPlayersUI();
+                            } else {
+                                addLog(`🤖 <b>${p.name}</b> melewati <b>${space.name}</b>.`);
+                            }
+                            nextTurn();
+                            return;
+                        } else if (ownerIdx === playerIdx && space.type === 'property' && houses[spaceIdx] < 4) {
+                            const houseCost = Math.floor(space.price * 0.5);
+                            if (p.money >= houseCost + 150) {
+                                p.money -= houseCost;
+                                houses[spaceIdx]++;
+                                addHouseMesh(spaceIdx, houses[spaceIdx]);
+                                playCashSFX();
+                                addLog(`🤖 <b>${p.name}</b> meningkatkan <b>${space.name}</b> (Level ${houses[spaceIdx]}).`);
+                                renderPlayersUI();
+                            }
+                            nextTurn();
+                            return;
+                        } else if (ownerIdx !== null && ownerIdx !== playerIdx) {
+                            const owner = players[ownerIdx];
+                            const totalRent = space.rent * (1 + houses[spaceIdx]);
+                            p.money -= totalRent;
+                            owner.money += totalRent;
+                            addLog(`🤖 <b>${p.name}</b> membayar sewa <b>$${totalRent}</b> kepada <b>${owner.name}</b>.`);
+                            renderPlayersUI();
+                            if (!checkBankruptcy(playerIdx)) nextTurn();
+                            return;
+                        }
+                    } else if (space.type === 'tax') {
+                        p.money -= space.rent;
+                        addLog(`🤖 <b>${p.name}</b> membayar <b>${space.name}</b> ($${space.rent}).`);
+                        renderPlayersUI();
+                        if (!checkBankruptcy(playerIdx)) nextTurn();
+                        return;
+                    } else if (space.type === 'chance' || space.type === 'chest') {
+                        const amount = [120, -90, 100, -70, 150][Math.floor(Math.random() * 5)];
+                        p.money += amount;
+                        addLog(`🤖 <b>${p.name}</b> (${space.name}): ${amount >= 0 ? '+' : ''}$${amount}.`);
+                        renderPlayersUI();
+                        if (!checkBankruptcy(playerIdx)) nextTurn();
+                        return;
+                    } else if (space.type === 'gotojail') {
+                        p.pos = 10;
+                        p.inJail = true;
+                        placeTokenAt(playerIdx, 10);
+                        addLog(`🤖 <b>${p.name}</b> masuk <b>PENJARA</b>!`);
+                        renderPlayersUI();
+                        nextTurn();
+                        return;
+                    }
+                    nextTurn();
+                }, 650);
+                return;
+            }
+
+            if (space.type === 'property' || space.type === 'railroad' || space.type === 'utility') {
+                const ownerIdx = owners[spaceIdx];
+                if (ownerIdx === null) {
+                    // Properti belum dimiliki
+                    showModal(
+                        space.name,
+                        space.color,
+                        `Properti ini tersedia untuk dibeli.`,
+                        `<p>Harga Beli: <b>$${space.price}</b></p><p>Sewa Dasar: <b>$${space.rent}</b></p>`,
+                        [
+                            {
+                                label: `Beli ($${space.price})`,
+                                onClick: () => {
+                                    if (p.money >= space.price) {
+                                        p.money -= space.price;
+                                        p.properties.push(spaceIdx);
+                                        owners[spaceIdx] = playerIdx;
+                                        updatePropertyMarker(spaceIdx, playerIdx);
+                                        addLog(`<b>${p.name}</b> membeli <b>${space.name}</b> ($${space.price}).`);
+                                        renderPlayersUI();
+                                    } else {
+                                        addLog(`Uang <b>${p.name}</b> tidak cukup untuk membeli ${space.name}.`);
+                                    }
+                                    finishRollPhase();
+                                }
+                            },
+                            {
+                                label: 'Lewati',
+                                className: 'px-5 py-2 rounded-lg bg-gray-300 hover:bg-gray-400 text-gray-800 font-classic font-bold text-xs uppercase cursor-pointer',
+                                onClick: () => finishRollPhase()
+                            }
+                        ]
+                    );
+                } else if (ownerIdx === playerIdx) {
+                    // Milik sendiri -> opsi bangun rumah
+                    if (space.type === 'property' && houses[spaceIdx] < 4) {
+                        const houseCost = Math.floor(space.price * 0.5);
+                        showModal(
+                            space.name,
+                            space.color,
+                            `Ini adalah properti Anda. Bangun rumah untuk menaikkan sewa?`,
+                            `<p>Biaya Bangun: <b>$${houseCost}</b></p><p>Rumah Saat Ini: <b>${houses[spaceIdx]}/4</b></p>`,
+                            [
+                                {
+                                    label: `Bangun ($${houseCost})`,
+                                    onClick: () => {
+                                        if (p.money >= houseCost) {
+                                            p.money -= houseCost;
+                                            houses[spaceIdx]++;
+                                            addHouseMesh(spaceIdx, houses[spaceIdx]);
+                                            addLog(`<b>${p.name}</b> membangun rumah di <b>${space.name}</b>.`);
+                                            renderPlayersUI();
+                                        }
+                                        finishRollPhase();
+                                    }
+                                },
+                                {
+                                    label: 'Nanti',
+                                    className: 'px-5 py-2 rounded-lg bg-gray-300 hover:bg-gray-400 text-gray-800 font-classic font-bold text-xs uppercase cursor-pointer',
+                                    onClick: () => finishRollPhase()
+                                }
+                            ]
+                        );
+                    } else {
+                        finishRollPhase();
+                    }
+                } else {
+                    // Milik lawan -> bayar sewa
+                    const owner = players[ownerIdx];
+                    const totalRent = space.rent * (1 + houses[spaceIdx]);
+                    p.money -= totalRent;
+                    owner.money += totalRent;
+                    addLog(`<b>${p.name}</b> membayar sewa <b>$${totalRent}</b> kepada <b>${owner.name}</b> (${space.name}).`);
+                    renderPlayersUI();
+                    showModal(
+                        `SEWA: ${space.name}`,
+                        space.color,
+                        `Anda singgah di properti milik ${owner.name}.`,
+                        `<p>Total Sewa Dibayar: <b>$${totalRent}</b></p>`,
+                        [{ label: 'OK', onClick: () => { if (!checkBankruptcy(playerIdx)) finishRollPhase(); else nextTurn(); } }]
+                    );
+                }
+            } else if (space.type === 'tax') {
+                p.money -= space.rent;
+                addLog(`<b>${p.name}</b> membayar <b>${space.name}</b> sebesar $${space.rent}.`);
+                renderPlayersUI();
+                showModal(
+                    space.name,
+                    space.color,
+                    `Anda wajib membayar pajak.`,
+                    `<p>Jumlah Pajak: <b>$${space.rent}</b></p>`,
+                    [{ label: 'OK', onClick: () => { if (!checkBankruptcy(playerIdx)) finishRollPhase(); else nextTurn(); } }]
+                );
+            } else if (space.type === 'chance' || space.type === 'chest') {
+                const cards = [
+                    { title: 'Bonus Investasi', amount: 150, desc: 'Dividen usaha Anda cair! Terima +$150.' },
+                    { title: 'Musibah Badai', amount: -100, desc: 'Perbaikan properti akibat badai. Bayar $100.' },
+                    { title: 'Pajak Kekayaan', amount: -120, desc: 'Kewajiban pajak tahunan. Bayar $120.' },
+                    { title: 'Hadiah Lomba', amount: 100, desc: 'Anda memenangkan kompetisi! Terima +$100.' },
+                    { title: 'Biaya Pemeliharaan', amount: -80, desc: 'Perawatan rutin bangunan. Bayar $80.' }
+                ];
+                const card = cards[Math.floor(Math.random() * cards.length)];
+                p.money += card.amount;
+                addLog(`<b>${p.name}</b> (${space.name}): ${card.title} (${card.amount >= 0 ? '+' : ''}$${card.amount}).`);
+                renderPlayersUI();
+                showModal(
+                    `${space.name}: ${card.title}`,
+                    space.color,
+                    card.desc,
+                    `<p>Saldo Sekarang: <b>$${p.money}</b></p>`,
+                    [{ label: 'OK', onClick: () => { if (!checkBankruptcy(playerIdx)) finishRollPhase(); else nextTurn(); } }]
+                );
+            } else if (space.type === 'gotojail') {
+                p.pos = 10;
+                p.inJail = true;
+                placeTokenAt(playerIdx, 10);
+                addLog(`<b>${p.name}</b> masuk <b>PENJARA</b>!`);
+                renderPlayersUI();
+                showModal(
+                    'MASUK PENJARA',
+                    space.color,
+                    `Anda langsung dipindahkan ke Penjara dan melewati 1 giliran.`,
+                    '',
+                    [{ label: 'OK', onClick: () => finishRollPhase() }]
+                );
+            } else {
+                finishRollPhase();
+            }
+        }
+
+        function renderPlayersUI() {
+            const list = document.getElementById('players-list');
+            if (!list) return;
+            list.innerHTML = '';
+            const t = I18N[currentLang];
+
+            players.forEach((p, idx) => {
+                const isActive = idx === currentPlayerIdx && !p.bankrupt;
+                const card = document.createElement('div');
+                card.className = `classic-panel rounded-lg md:rounded-xl px-2 py-1 md:p-2.5 flex items-center justify-between gap-1 md:gap-2 transition ${isActive ? 'active-turn-ring border-[#b8904a]' : 'opacity-85'} ${p.bankrupt ? 'opacity-40 grayscale' : ''}`;
+                card.innerHTML = `
+                    <div class="flex items-center gap-1 md:gap-2 min-w-0">
+                        <span class="w-2.5 h-2.5 md:w-4 md:h-4 rounded-full shrink-0 border border-black/20" style="background:${p.color}"></span>
+                        <div class="min-w-0">
+                            <p class="font-classic text-[9px] md:text-xs font-bold text-[#1f241f] truncate leading-tight">${p.name}</p>
+                            <p class="text-[8px] md:text-[10px] text-[#5e4725] truncate leading-tight">${p.bankrupt ? t.bankrupt : p.properties.length + ' ' + t.properties}</p>
+                        </div>
+                    </div>
+                    <div class="font-bold text-[10px] md:text-sm ${p.bankrupt ? 'text-red-700' : 'text-[#2d5a43]'} shrink-0">${p.bankrupt ? 'OUT' : '$' + p.money}</div>
+                `;
+                list.appendChild(card);
+            });
+
+            const turnName = document.getElementById('current-turn-name');
+            if (turnName && players[currentPlayerIdx]) {
+                turnName.textContent = players[currentPlayerIdx].name;
+            }
+        }
+        function backToMainMenu() {
+            isPaused = false;
+            isGameOver = true;
+            stopGameTimer();
+            stopTurnTimer();
+            document.getElementById('pause-modal').classList.add('hidden');
+            document.getElementById('action-modal').classList.add('hidden');
+            document.getElementById('hud-timer').classList.add('hidden');
+            document.getElementById('start-modal').classList.remove('hidden');
+        }
+
+        function nextTurn() {
+            if (isGameOver) return;
+            let safety = 0;
+            do {
+                currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
+                safety++;
+            } while (players[currentPlayerIdx].bankrupt && safety < players.length);
+
+            hasRolled = false;
+            document.getElementById('btn-end-turn').classList.add('hidden');
+            document.getElementById('btn-roll').classList.remove('hidden');
+            renderPlayersUI();
+
+            const p = players[currentPlayerIdx];
+            if (p.inJail) {
+                p.inJail = false;
+                addLog(`<b>${p.name}</b> bebas dari penjara pada giliran berikutnya.`);
+                if (p.isAI) {
+                    setTimeout(() => nextTurn(), 700);
+                } else {
+                    finishRollPhase();
+                }
+            } else if (p.isAI) {
+                stopTurnTimer();
+                setTimeout(() => {
+                    if (!isGameOver && !isPaused && players[currentPlayerIdx] && players[currentPlayerIdx].isAI) {
+                        rollDiceAction();
+                    }
+                }, 800);
+            } else {
+                startTurnTimer();
+            }
+        }
+
+        function startGame(count) {
+            players = [];
+            playerMeshes.forEach(m => boardGroup.remove(m));
+            playerMeshes = [];
+            owners.fill(null);
+            houses.fill(0);
+            Object.values(houseMeshes).forEach(arr => arr.forEach(m => boardGroup.remove(m)));
+            houseMeshes = {};
+            Object.values(propertyMarkerMeshes).forEach(m => boardGroup.remove(m));
+            propertyMarkerMeshes = {};
+            currentPlayerIdx = 0;
+            hasRolled = false;
+            isPaused = false;
+            isGameOver = false;
+            remainingSeconds = selectedTimeMinutes * 60;
+
+            for (let i = 0; i < count; i++) {
+                const cfg = PLAYER_CONFIGS[i];
+                const isAI = (gameMode === 'ai' && i > 0);
+                players.push({
+                    name: isAI ? `Komputer ${i}` : cfg.name,
+                    color: cfg.color,
+                    money: 1500,
+                    pos: 0,
+                    properties: [],
+                    inJail: false,
+                    bankrupt: false,
+                    isAI: isAI
+                });
+                const token = createPlayerToken(cfg.color);
+                boardGroup.add(token);
+                playerMeshes.push(token);
+                placeTokenAt(i, 0);
+            }
+
+            document.getElementById('start-modal').classList.add('hidden');
+            document.getElementById('btn-roll').classList.remove('hidden');
+            document.getElementById('btn-end-turn').classList.add('hidden');
+            document.getElementById('btn-roll').disabled = false;
+            renderPlayersUI();
+            startGameTimer();
+            startTurnTimer();
+            addLog(`Permainan dimulai (${gameMode === 'ai' ? 'VS Komputer' : 'PvP'}) dengan <b>${count} pemain</b>! Giliran <b>${players[0].name}</b>.`);
+        }
+
+        // Event Listeners Menu Awal (Kartu Jumlah Pemain & Mode Permainan)
+        document.querySelectorAll('#player-count-cards .player-option-card').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('#player-count-cards .player-option-card').forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected');
+                selectedPlayerCount = parseInt(btn.dataset.count);
+                playDiceTickSFX();
+            });
+        });
+
+        document.querySelectorAll('#game-mode-cards .player-option-card').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('#game-mode-cards .player-option-card').forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected');
+                gameMode = btn.dataset.mode;
+                playDiceTickSFX();
+            });
+        });
+
+        document.querySelectorAll('#time-limit-cards .player-option-card').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('#time-limit-cards .player-option-card').forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected');
+                selectedTimeMinutes = parseInt(btn.dataset.minutes);
+                playDiceTickSFX();
+            });
+        });
+
+        document.getElementById('toggle-sfx-btn').addEventListener('click', (e) => {
+            sfxEnabled = !sfxEnabled;
+            e.target.textContent = sfxEnabled ? 'AKTIF' : 'NONAKTIF';
+            e.target.className = sfxEnabled
+                ? 'px-3 py-1 rounded-full text-[11px] font-bold bg-[#2b3d33] text-[#f4efe0] cursor-pointer transition'
+                : 'px-3 py-1 rounded-full text-[11px] font-bold bg-gray-400 text-white cursor-pointer transition';
+            if (sfxEnabled) playCashSFX();
+        });
+
+        document.getElementById('toggle-bgm-btn').addEventListener('click', toggleBGM);
+        document.getElementById('hud-music-btn').addEventListener('click', toggleBGM);
+
+        // Event Listeners Bahasa & Rules
+        document.getElementById('lang-id-btn').addEventListener('click', () => { playDiceTickSFX(); applyLanguage('id'); });
+        document.getElementById('lang-en-btn').addEventListener('click', () => { playDiceTickSFX(); applyLanguage('en'); });
+        document.getElementById('btn-rules').addEventListener('click', () => {
+            playDiceTickSFX();
+            document.getElementById('rules-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-rules').addEventListener('click', () => document.getElementById('rules-modal').classList.add('hidden'));
+        document.getElementById('btn-rules-ok').addEventListener('click', () => document.getElementById('rules-modal').classList.add('hidden'));
+
+        // Event Listeners Pause
+        document.getElementById('hud-pause-btn').addEventListener('click', () => {
+            if (isGameOver) {
+                backToMainMenu();
+                return;
+            }
+            isPaused = true;
+            document.getElementById('pause-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-resume').addEventListener('click', () => {
+            isPaused = false;
+            document.getElementById('pause-modal').classList.add('hidden');
+        });
+        document.getElementById('btn-back-menu').addEventListener('click', backToMainMenu);
+
+        // Event Listeners UI
+        document.getElementById('btn-start-game').addEventListener('click', () => {
+            ensureAudio();
+            playCashSFX();
+            if (bgmEnabled) startBGM();
+            startGame(selectedPlayerCount);
+        });
+
+        async function rollDiceAction() {
+            if (isAnimating || hasRolled || isPaused || isGameOver) return;
+            stopTurnTimer();
+            isAnimating = true;
+            const btnRoll = document.getElementById('btn-roll');
+            btnRoll.disabled = true;
+
+            const die1El = document.getElementById('die-1');
+            const die2El = document.getElementById('die-2');
+            die1El.classList.add('dice-rolling');
+            die2El.classList.add('dice-rolling');
+
+            // Animasi kocok dadu
+            for (let i = 0; i < 10; i++) {
+                die1El.textContent = Math.floor(Math.random() * 6) + 1;
+                die2El.textContent = Math.floor(Math.random() * 6) + 1;
+                playDiceTickSFX();
+                await sleep(75);
+            }
+
+            const d1 = Math.floor(Math.random() * 6) + 1;
+            const d2 = Math.floor(Math.random() * 6) + 1;
+            die1El.textContent = d1;
+            die2El.textContent = d2;
+            die1El.classList.remove('dice-rolling');
+            die2El.classList.remove('dice-rolling');
+
+            const total = d1 + d2;
+            const p = players[currentPlayerIdx];
+            addLog(`<b>${p.name}</b> melempar dadu: <b>${d1} + ${d2} = ${total}</b>.`);
+
+            await movePlayerAnimated(currentPlayerIdx, total);
+            isAnimating = false;
+            btnRoll.disabled = false;
+            handleLanding(currentPlayerIdx);
+        }
+
+        document.getElementById('btn-roll').addEventListener('click', rollDiceAction);
+
+        document.getElementById('btn-end-turn').addEventListener('click', () => {
+            if (isAnimating || isPaused || isGameOver) return;
+            nextTurn();
+        });
+
+        /**
+         * Helper Fungsi: Jeda, Modal, dan Animasi Lompat Pion
+         */
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function getTokenOffset(playerIdx) {
+            const offsets = [
+                { x: -1.1, z: -1.1 },
+                { x: 1.1, z: -1.1 },
+                { x: -1.1, z: 1.1 },
+                { x: 1.1, z: 1.1 }
+            ];
+            return offsets[playerIdx % offsets.length];
+        }
+
+        function placeTokenAt(playerIdx, spaceIdx) {
+            const mesh = playerMeshes[playerIdx];
+            const pos = spacePositions[spaceIdx];
+            if (!mesh || !pos) return;
+            const off = getTokenOffset(playerIdx);
+            mesh.position.set(pos.x + off.x, pos.y, pos.z + off.z);
+        }
+
+        async function movePlayerAnimated(playerIdx, steps) {
+            const p = players[playerIdx];
+            const mesh = playerMeshes[playerIdx];
+            const off = getTokenOffset(playerIdx);
+
+            for (let s = 0; s < steps; s++) {
+                const fromPos = spacePositions[p.pos];
+                p.pos = (p.pos + 1) % 40;
+                const toPos = spacePositions[p.pos];
+
+                // Bonus melewati petak MULAI
+                if (p.pos === 0) {
+                    p.money += 200;
+                    playCashSFX();
+                    addLog(`<b>${p.name}</b> melewati <b>MULAI</b> dan menerima <b>+$200</b>!`);
+                    renderPlayersUI();
+                }
+
+                playHopSFX(s);
+
+                // Animasi lompat parabola
+                const duration = 220;
+                const startTime = performance.now();
+                await new Promise(resolve => {
+                    function stepAnim(now) {
+                        const t = Math.min(1, (now - startTime) / duration);
+                        const x = fromPos.x + (toPos.x - fromPos.x) * t + off.x;
+                        const z = fromPos.z + (toPos.z - fromPos.z) * t + off.z;
+                        const y = fromPos.y + Math.sin(t * Math.PI) * 2.4;
+                        if (mesh) mesh.position.set(x, y, z);
+                        if (t < 1) {
+                            requestAnimationFrame(stepAnim);
+                        } else {
+                            resolve();
+                        }
+                    }
+                    requestAnimationFrame(stepAnim);
+                });
+            }
+        }
+        function showModal(title, headerColor, desc, bodyHtml, buttons, isPersistent = false) {
+            const modal = document.getElementById('action-modal');
+            const header = document.getElementById('modal-header');
+            const descEl = document.getElementById('modal-desc');
+            const bodyEl = document.getElementById('modal-body');
+            const actionsEl = document.getElementById('modal-actions');
+
+            header.textContent = title;
+            header.style.backgroundColor = headerColor || '#1f2e25';
+            descEl.textContent = desc;
+            bodyEl.innerHTML = bodyHtml || '';
+            actionsEl.innerHTML = '';
+
+            buttons.forEach(btnCfg => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = btnCfg.label;
+                btn.className = btnCfg.className || 'classic-btn px-5 py-2 rounded-lg font-classic font-bold text-xs tracking-wider uppercase cursor-pointer';
+                btn.addEventListener('click', () => {
+                    if (!isPersistent && isGameOver) return;
+                    modal.classList.add('hidden');
+                    if (typeof btnCfg.onClick === 'function') btnCfg.onClick();
+                });
+                actionsEl.appendChild(btn);
+            });
+
+            modal.classList.remove('hidden');
+        }
+
+        // Inisialisasi saat halaman selesai dimuat
+        window.onload = function () {
+            initThree();
+            updateBGMUI();
+            applyLanguage('id');
+            animate();
+        };
+    </script>
+</body>
+</html>
